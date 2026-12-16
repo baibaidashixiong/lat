@@ -321,6 +321,17 @@ test(
 )
 
 test(
+  'check-kzt-rseq-registration',
+  python,
+  args: [
+    files('kzt/check_kzt_rseq_registration.py'),
+    project_source_root / 'target/i386/latx/context/kzt-guest-tls.c',
+    project_source_root / 'linux-user/syscall.c',
+  ],
+  suite: 'lat-pr-fast',
+)
+
+test(
   'check-kzt-tls-refresh-boundary',
   python,
   args: [
@@ -328,17 +339,6 @@ test(
     project_source_root / 'target/i386/latx/context/callback.c',
     project_source_root / 'target/i386/latx/context/wrappedlibdl.c',
     project_source_root / 'target/i386/latx/context/myalign.c',
-  ],
-  suite: 'lat-pr-fast',
-)
-
-test(
-  'check-kzt-rseq-registration',
-  python,
-  args: [
-    files('kzt/check_kzt_rseq_registration.py'),
-    project_source_root / 'target/i386/latx/context/kzt-guest-tls.c',
-    project_source_root / 'linux-user/syscall.c',
   ],
   suite: 'lat-pr-fast',
 )
