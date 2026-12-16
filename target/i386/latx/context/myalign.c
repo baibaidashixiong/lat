@@ -3988,10 +3988,9 @@ static void kzt_dynamic_library_change_callback(CPUX86State *env)
         }
         int tls_result = kzt_guest_tls_refresh_local(env);
 
-        if (tls_result == KZT_GUEST_TLS_REFRESH_BUSY) {
-            return;
-        }
-        if (tls_result == 0) {
+        /* Constructors must not run on a busy or unconfirmed TLS copy. */
+        if (tls_result == 0 &&
+            !kzt_guest_tls_static_confirmation_pending(env)) {
             return;
         }
         fprintf(stderr,
