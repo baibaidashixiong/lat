@@ -2093,51 +2093,28 @@ bool translate_xlat(IR1_INST *pir1)
             la_add_d(addr_opnd, addr_opnd, ebx_opnd);
         }
         la_ldx_b(value_opnd, addr_opnd, al_opnd);
-    } else if (addr_size == 32 && seg_index < 0) {
+    } else {
         IR2_OPND addr_opnd = ra_alloc_itemp();
 
-        /* Truncate the sum so a carry cannot select memory above 4 GiB. */
         la_add_d(addr_opnd, ebx_opnd, al_opnd);
-        la_bstrpick_d(addr_opnd, addr_opnd, 31, 0);
-        la_ld_b(value_opnd, addr_opnd, 0);
-    } else {
-        IR2_OPND masked_base = ra_alloc_itemp();
-        IR2_OPND overflow = ra_alloc_itemp();
-        IR2_OPND addr_opnd = masked_base;
-        IR2_OPND seg_base_opnd = zero_ir2_opnd;
-        IR2_OPND label_slow = ra_alloc_label();
-        IR2_OPND label_done = ra_alloc_label();
-
         /*
-         * Adding AL cannot wrap when masked_base <= mask - 0xff.  Keep the
-         * indexed load on the fast path and mask explicitly only near the
-         * address-size boundary.
+         * Wrap the offset before adding the segment base. For 32-bit
+         * offsets outside 64-bit mode the final truncation covers both adds.
          */
-        la_bstrpick_d(masked_base, ebx_opnd, addr_size - 1, 0);
-        la_addi_d(overflow, masked_base, 0xff);
-        la_srli_d(overflow, overflow, addr_size);
+        if (addr_size == 16 || CODEIS64) {
+            la_bstrpick_d(addr_opnd, addr_opnd, addr_size - 1, 0);
+        }
         if (seg_index >= 0) {
-            seg_base_opnd = ra_alloc_itemp();
+            IR2_OPND seg_base_opnd = ra_alloc_itemp();
+
             la_load_addrx(seg_base_opnd, env_ir2_opnd,
                           lsenv_offset_of_seg_base(lsenv, seg_index));
+            la_add_d(addr_opnd, addr_opnd, seg_base_opnd);
         }
-        la_bnez(overflow, label_slow);
-
-        if (seg_index >= 0) {
-            addr_opnd = ra_alloc_itemp();
-            la_add_d(addr_opnd, masked_base, seg_base_opnd);
+        if (!CODEIS64) {
+            la_bstrpick_d(addr_opnd, addr_opnd, 31, 0);
         }
-        la_ldx_b(value_opnd, addr_opnd, al_opnd);
-        la_b(label_done);
-
-        la_label(label_slow);
-        la_add_d(masked_base, ebx_opnd, al_opnd);
-        la_bstrpick_d(masked_base, masked_base, addr_size - 1, 0);
-        if (seg_index >= 0) {
-            la_add_d(masked_base, masked_base, seg_base_opnd);
-        }
-        la_ld_b(value_opnd, masked_base, 0);
-        la_label(label_done);
+        la_ld_b(value_opnd, addr_opnd, 0);
     }
 
     store_ireg_to_ir1(value_opnd, &al_ir1_opnd, false);

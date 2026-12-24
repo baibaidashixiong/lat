@@ -271,6 +271,11 @@ void _start(void)
     wide[0x10000] = 0x99;
     fail |= set_fs_base((u32)(unsigned long)wide) ? 0x20 : 0;
     fail |= xlat_fs_addr16(0xffff, 1) != wide[0] ? 0x20 : 0;
+
+    /* Adding FS must wrap the linear address even if EBX + AL fits. */
+    fail |= set_fs_base(pb) ? 0x40 : 0;
+    fail |= xlat_fs(0xffffffff, 0) != buf.a[255] ? 0x40 : 0;
+    fail |= xlat_fs(0u - delta, 7) != buf.a[7] ? 0x80 : 0;
 #endif
 
     if (!fail) {
